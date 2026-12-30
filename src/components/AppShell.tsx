@@ -17,6 +17,7 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/schedule", label: "Расписание", icon: "calendar" },
   { href: "/students", label: "Ученики", icon: "users" },
   { href: "/topics", label: "Программа", icon: "book" },
+  { href: "/trainer", label: "ИнфоКод", icon: "target" },
   { href: "/tests", label: "Контроль знаний", icon: "target" },
   { href: "/homework", label: "Домашние задания", icon: "clipboard" },
   { href: "/finance", label: "Оплаты и финансы", icon: "wallet" },

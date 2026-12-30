@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ИнфоКод — тренажёр по информатике</title>
+  <link rel="stylesheet" href="style.css">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:">
+  <script defer src="app.js"></script>
+</head>
+<body>
+<!-- Локальные векторные иллюстрации и значки работают без сети. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+ <linearGradient id="cover" x2="1" y2=".6"><stop stop-color="#7ebaff"/><stop offset="1" stop-color="#3374ff"/></linearGradient>
+ <linearGradient id="edge"><stop stop-color="#204abf"/><stop offset=".55" stop-color="#478dfa"/><stop offset="1" stop-color="#163bb7"/></linearGradient>
+ <linearGradient id="paper"><stop stop-color="#accfff"/><stop offset="1" stop-color="white"/></linearGradient>
+ <linearGradient id="purple" x2=".8" y2="1"><stop stop-color="#c5bfff"/><stop offset="1" stop-color="#8160fc"/></linearGradient>
+ <linearGradient id="screen" x2="1" y2="1"><stop stop-color="#815dff"/><stop offset="1" stop-color="#3822ae"/></linearGradient>
+ <g id="book">
+  <path fill="url(#edge)" d="M22 66Q14 65 14 55Q14 49 19 46L90 16L161 43V62L88 98Q84 100 79 98Z"/>
+  <path fill="url(#paper)" d="M87 82L160 47Q156 54 160 60L87 95Q83 90 87 82"/>
+  <path fill="url(#cover)" d="M17 48L89 14Q93 12 98 14L160 42Q164 44 160 46L88 81Q84 83 80 81Z"/>
+  <path stroke="#badcff" fill="none" d="M20 48L81 79Q84 81 87 79L158 45M29 53L101 18"/>
+  <path stroke="#baddff" stroke-width="3" d="M28 58L36 62M40 64L43 65"/>
+ </g>
+ <symbol id="books" viewBox="0 0 210 166">
+  <ellipse cx="108" cy="135" rx="74" ry="15" fill="#3972e9" opacity=".15"/>
+  <use href="#book" x="10" y="52"/>
+  <use href="#book" x="23" y="29"/>
+  <use href="#book" x="13" y="6"/>
+  <path fill="#ffb535" d="M131 76l13-6v23l-7-2-6 9z"/>
+  <g stroke="white" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M90 45l-16 1 4 9m40-4-4 9-16 1m8-20L86 64"/></g>
+  <g fill="#4a8dff"><path d="M39 18q1 10 10 11-9 1-10 11-2-10-11-11 9-1 11-11M181 103q1 7 8 8-7 1-8 9-2-8-9-9 7-1 9-8"/><circle cx="164" cy="25" r="3"/><circle cx="13" cy="84" r="3"/></g>
+ </symbol>
+ <symbol id="laptop" viewBox="0 0 210 166">
+  <ellipse cx="106" cy="135" rx="80" ry="15" fill="#825aff" opacity=".17"/>
+  <path fill="#6946d7" d="M76 90L83 15Q84 9 91 10L189 44Q194 46 193 53L185 127L119 157Q115 159 109 157L19 121Q14 119 14 112Z"/>
+  <path fill="url(#purple)" d="M74 89L82 16Q83 10 89 12L186 46Q191 48 190 54L181 124Z"/>
+  <path fill="url(#screen)" d="M80 86L88 19L184 53L176 118Z"/>
+  <path fill="#c4b8ff" d="M74 88L182 125L117 153Q114 154 110 152L14 113Z"/>
+  <path fill="#7655d6" d="M78 94L163 124L126 139L42 108Z"/>
+  <path stroke="#b8a7ff" stroke-width="2" d="M52 104L136 135M62 100L146 131M71 97L155 127M89 96L51 112M100 100L62 116M111 104L73 120M122 108L84 124M133 112L95 128M144 116L106 132M155 120L117 136"/>
+  <path fill="#a492fa" d="M55 121l15-6 28 11-15 6z"/>
+  <g fill="none" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M119 52l-13 6 11 14m31-9 11 14-13 6m-7-32-14 32"/></g>
+  <path fill="#916cff" d="M48 30q1 11 11 12-10 1-11 12-2-11-12-12 10-1 12-12M161 13q1 7 8 8-7 1-8 9-2-8-9-9 7-1 9-8"/>
+  <circle fill="#aa91ff" cx="30" cy="78" r="3"/>
+ </symbol>
+</defs>
+</svg>
+<header><div class="bar">
+ <button class="brand" id="home"><b>&gt;_</b>ИнфоКод</button>
+ <button id="help" aria-label="О базе заданий"><span>О базе заданий</span></button>
+ <button id="theme" aria-label="Сменить тему"></button>
+</div></header>
+<p id="warning" role="alert" hidden></p>
+<main id="app" tabindex="-1"></main>
+<dialog aria-labelledby="modalTitle">
+ <button id="close" aria-label="Закрыть">×</button>
+ <div id="body"></div>
+</dialog>
+<noscript>Включите JavaScript для работы тренажёра.</noscript>
+</body>
+</html>
+

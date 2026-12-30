@@ -3,6 +3,8 @@
 // Личный кабинет ученика / родителя — только просмотр.
 
 import { useEffect, useMemo, useState } from "react";
+import { Trainer, useTrainerVisit } from "./Trainer";
+import { supabaseEnabled } from "@/lib/backend";
 import { useStore } from "@/lib/store";
 import { homeworkStats, hwEffective, ledger, progress, topicNames } from "@/lib/logic";
 import { fmtDate, fmtTime, rub } from "@/lib/utils";
@@ -12,8 +14,8 @@ import { Attachments } from "./forms";
 import { Icon } from "./Icon";
 import { useTheme } from "./Providers";
 
-type Tab = "home" | "materials" | "lessons" | "topics" | "grades" | "homework" | "payments";
-const TABS: Tab[] = ["home", "materials", "lessons", "topics", "grades", "homework", "payments"];
+type Tab = "trainer" | "home" | "materials" | "lessons" | "topics" | "grades" | "homework" | "payments";
+const TABS: Tab[] = ["trainer", "home", "materials", "lessons", "topics", "grades", "homework", "payments"];
 
 // Открытая вкладка и выбранный ученик переживают обновление страницы (в пределах вкладки браузера)
 const remembered = (key: string) => {
@@ -30,7 +32,7 @@ const remember = (key: string, value: string) => {
 };
 
 export function PortalView({ studentIds, demo, onExit, exitLabel }: { studentIds: string[]; demo?: boolean; onExit: () => void; exitLabel: string }) {
-  const { db, settings } = useStore();
+  const { db, settings, session } = useStore();
   const { theme, setTheme } = useTheme();
   const [sid, setSid] = useState(() => {
     const saved = remembered("portal-view-student");
@@ -38,7 +40,7 @@ export function PortalView({ studentIds, demo, onExit, exitLabel }: { studentIds
   });
   const [tab, setTab] = useState<Tab>(() => {
     const saved = remembered("portal-view-tab") as Tab | null;
-    return saved && TABS.includes(saved) ? saved : "home";
+    return !demo && supabaseEnabled && location.pathname.includes("/trainer") ? "trainer" : saved && (saved!=="trainer"||(!demo&&supabaseEnabled)) && TABS.includes(saved) ? saved : "home";
   });
   useEffect(() => remember("portal-view-tab", tab), [tab]);
   useEffect(() => {
@@ -51,6 +53,8 @@ export function PortalView({ studentIds, demo, onExit, exitLabel }: { studentIds
   const s = db.students.find((x) => x.id === sid);
   const lg = useMemo(() => (s ? ledger(db, s.id, settings) : null), [db, s, settings]);
 
+  const account = !demo && supabaseEnabled ? session?.user.id : undefined;
+  useTrainerVisit(account, sid);
   if (!s || !lg)
     return (
       <div className="mx-auto max-w-md p-6 pt-20">
@@ -92,10 +96,11 @@ export function PortalView({ studentIds, demo, onExit, exitLabel }: { studentIds
         </header>
 
         <Tabs<Tab> value={tab} onChange={setTab} tabs={[
-          { id: "home", label: "Главное" }, { id: "materials", label: "Материалы" }, { id: "lessons", label: "Расписание" }, { id: "topics", label: "Прогресс" },
+          { id: "home", label: "Главное" }, ...(account ? [{id:"trainer" as const,label:"ИнфоКод"}] : []), { id: "materials", label: "Материалы" }, { id: "lessons", label: "Расписание" }, { id: "topics", label: "Прогресс" },
           { id: "grades", label: "Оценки" }, { id: "homework", label: "Домашние задания" }, { id: "payments", label: "Оплата" },
         ]} />
         <div className="mt-4">
+          {tab === "trainer" && account && <Trainer key={account+sid} account={account} sid={sid} />}
           {tab === "home" && (
             <div className="grid gap-4 md:grid-cols-2">
               <Card title="Ближайшие занятия">

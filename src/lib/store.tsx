@@ -95,7 +95,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           demo.settings = [settingsRow];
           for (const t of INSERT_ORDER) if (demo[t].length) await b.insert(t, demo[t]);
         } else {
-          await b.insert("settings", [settingsRow]);
+          // При первом входе из нескольких вкладок сохраняем уже созданную строку.
+          const { error } = await supabase().from("settings").upsert(settingsRow, {
+            onConflict: "id", ignoreDuplicates: true,
+          });
+          if (error) throw new Error(error.message);
         }
         data = await b.loadAll();
       }

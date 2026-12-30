@@ -54,7 +54,7 @@ export function PortalView({ studentIds, demo, onExit, exitLabel }: { studentIds
   const lg = useMemo(() => (s ? ledger(db, s.id, settings) : null), [db, s, settings]);
 
   const account = !demo && supabaseEnabled ? session?.user.id : undefined;
-  useTrainerVisit(account, sid);
+  const linked = useTrainerVisit(account, sid);
   if (!s || !lg)
     return (
       <div className="mx-auto max-w-md p-6 pt-20">
@@ -96,11 +96,12 @@ export function PortalView({ studentIds, demo, onExit, exitLabel }: { studentIds
         </header>
 
         <Tabs<Tab> value={tab} onChange={setTab} tabs={[
-          { id: "home", label: "Главное" }, ...(account ? [{id:"trainer" as const,label:"ИнфоКод"}] : []), { id: "materials", label: "Материалы" }, { id: "lessons", label: "Расписание" }, { id: "topics", label: "Прогресс" },
+          { id: "home", label: "Главное" }, ...(account && (linked || tab==="trainer") ? [{id:"trainer" as const,label:"ИнфоКод"}] : []), { id: "materials", label: "Материалы" }, { id: "lessons", label: "Расписание" }, { id: "topics", label: "Прогресс" },
           { id: "grades", label: "Оценки" }, { id: "homework", label: "Домашние задания" }, { id: "payments", label: "Оплата" },
         ]} />
         <div className="mt-4">
           {tab === "trainer" && account && <Trainer key={account+sid} account={account} sid={sid} />}
+          {linked && tab==="home" && <p className="mb-3 text-xs text-graphite">ИнфоКод подключён. Преподаватель видит время открытия кабинета, задания и результаты тренировок.</p>}
           {tab === "home" && (
             <div className="grid gap-4 md:grid-cols-2">
               <Card title="Ближайшие занятия">

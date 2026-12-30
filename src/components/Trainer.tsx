@@ -29,20 +29,26 @@ async function flush(user:string, sid:string, active:boolean, focus:string|null)
 }
 
 export function useTrainerVisit(user:string|undefined,sid:string) {
+  const [linked,setLinked]=useState("");
   useEffect(()=>{
+    setLinked("");
     if(!user||!sid)return;
     const visit={kind:"portal",id:crypto.randomUUID(),at:new Date()};
     let cancelled=false;
     const send=async()=>{
       if(cancelled)return;
       const {data}=await supabase().rpc("trainer_record",{student:sid,batch:[visit],active:false,focus_task:null});
-      if(data&&!cancelled)await flush(user,sid,false,null);
+      if(!cancelled){
+        setLinked(data?user+sid:"");
+        if(data)await flush(user,sid,false,null);
+      }
     };
     const retry=()=>void send().catch(()=>{});
     const timer=setTimeout(retry,100);
     window.addEventListener("online",retry);
     return ()=>{cancelled=true; clearTimeout(timer);window.removeEventListener("online",retry)};
   },[user,sid]);
+  return !!user && linked===user+sid;
 }
 
 async function download(path:string) {

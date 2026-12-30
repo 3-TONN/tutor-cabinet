@@ -100,6 +100,7 @@ export function PortalView({ studentIds, demo, onExit, exitLabel }: { studentIds
           { id: "grades", label: "Оценки" }, { id: "homework", label: "Домашние задания" }, { id: "payments", label: "Оплата" },
         ]} />
         <div className="mt-4">
+          {tab === "trainer" && linked && <a className="inline-block mb-3 text-sm text-accent underline" href="/infocode/">Открыть ИнфоКод на отдельном сайте ↗</a>}
           {tab === "trainer" && account && <Trainer key={account+sid} account={account} sid={sid} />}
           {linked && tab==="home" && <p className="mb-3 text-xs text-graphite">ИнфоКод подключён. Преподаватель видит время открытия кабинета, задания и результаты тренировок.</p>}
           {tab === "home" && (

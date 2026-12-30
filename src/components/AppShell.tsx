@@ -57,7 +57,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [more, setMore] = useState(false);
 
   if (status === "loading") return <Spinner />;
-  if (status === "signed_out") return <Login />;
+  const infoLogin = path.replace(/\/$/, "") === "/infocode-login";
+  if (status === "signed_out") return <Login infocode={infoLogin} />;
+  if (infoLogin && status === "ready") return <>{children}</>;
   if (status === "error")
     return (
       <div className="mx-auto max-w-lg p-6 pt-20 text-center">

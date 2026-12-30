@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 
 type Mode = "signin" | "signup" | "magic";
 
-export function Login() {
+export function Login({infocode=false}:{infocode?:boolean}) {
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,12 +48,12 @@ export function Login() {
         <div className="mb-10 flex items-center gap-3">
           <span className="num flex h-11 w-11 items-center justify-center rounded-xl bg-ink text-sm font-semibold text-paper">{"{}"}</span>
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Кабинет репетитора</h1>
-            <p className="text-xs text-graphite">Для репетитора, учеников и родителей</p>
+            <h1 className="text-xl font-bold tracking-tight">{infocode ? "Вход в ИнфоКод" : "Кабинет репетитора"}</h1>
+            <p className="text-xs text-graphite">{infocode ? "Используйте аккаунт Tutor Cabinet" : "Для репетитора, учеников и родителей"}</p>
           </div>
         </div>
-        <Segmented<Mode> value={mode} onChange={(m) => { setMode(m); setMsg(null); }}
-          options={[{ id: "signin", label: "Вход" }, { id: "signup", label: "Регистрация" }, { id: "magic", label: "По ссылке" }]} />
+        {!infocode && <Segmented<Mode> value={mode} onChange={(m) => { setMode(m); setMsg(null); }}
+          options={[{ id: "signin", label: "Вход" }, { id: "signup", label: "Регистрация" }, { id: "magic", label: "По ссылке" }]} />}
         <div className="mt-4 space-y-3">
           <Field label="E-mail"><Input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
           {mode !== "magic" && (
@@ -67,7 +67,7 @@ export function Login() {
           {busy ? "Подождите…" : mode === "signin" ? "Войти" : mode === "signup" ? "Зарегистрироваться" : "Получить ссылку"}
         </Button>
         <p className="mt-4 text-xs text-graphite">
-          Ученики и родители входят с e-mail, который репетитор указал в карточке ученика, — им откроется личный кабинет только для просмотра.
+          {infocode ? "После входа вы вернётесь в тренажёр. Доступ к заданиям открывает преподаватель." : "Ученики и родители входят с e-mail, который репетитор указал в карточке ученика, — им откроется личный кабинет только для просмотра."}
         </p>
       </form>
     </div>

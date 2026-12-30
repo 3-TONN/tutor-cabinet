@@ -83,6 +83,13 @@ begin
   select catalog into catalog_data from public.trainer_bank where owner_id=teacher;
  end if;
  for e in select value from jsonb_array_elements(batch) loop
+  -- Один вход может одновременно открыть кабинет в нескольких вкладках.
+  if e->>'kind' in ('open','portal') then
+   perform pg_advisory_xact_lock(hashtextextended(student::text,0));
+   if exists(select from public.trainer_events t where t.sid=student and t.account=auth.uid()
+    and t.kind=e->>'kind' and t.happened between (e->>'at')::timestamptz-interval '5 seconds'
+    and (e->>'at')::timestamptz+interval '5 seconds') then continue; end if;
+  end if;
   k:=catalog_data->(e->>'task'); result:=null; val:=null;
   if e->>'kind' in ('answer','view','start','finish') and (k is null or e->>'run' is null or coalesce(e->>'mode','') not in ('one','full','errors')) then raise exception 'Неизвестное задание'; end if;
   if e->>'kind'='answer' then

@@ -152,6 +152,8 @@ function Report({entries,reload}:{entries:Entry[];reload:()=>void}){
   const [exam,setExam]=useState("");
   const [limit,more]=useState(50);
   const rows=entries.filter(x=>!exam||x.exam===exam);
+  // Пропуски остаются в итогах попытки и не вытесняют ответы из журнала.
+  const log=rows.filter(x=>x.verdict!=="skip");
   const answers=rows.filter(x=>x.kind==="answer");
   const graded=answers.filter(x=>["wrong","right"].includes(x.verdict));
   const right=graded.filter(x=>x.verdict==="right").length;
@@ -173,7 +175,7 @@ function Report({entries,reload}:{entries:Entry[];reload:()=>void}){
     <Tabs value={tab} onChange={setTab} tabs={[{id:"numbers",label:"По номерам"},{id:"runs",label:"Попытки"},{id:"log",label:"Журнал"}]}/>
     {gradeError&&<p role="alert">{gradeError}</p>}
     <div className="mt-4 divide-y divide-line text-sm">
-      {tab==="log"?rows.slice(0,limit).map(x=><div key={x.id} className="py-3">
+      {tab==="log"?log.slice(0,limit).map(x=><div key={x.id} className="py-3">
         <div className="text-xs text-graphite">{date(x.happened)} · {labels[x.kind]} {labels[x.mode]}
           {Date.parse(x.received)-Date.parse(x.happened)>90000&&" · получено "+date(x.received)}</div>
         {x.task&&["answer","view"].includes(x.kind)&&<p>{x.exam} № {x.num} · {x.topic} · {x.code}</p>}
@@ -189,14 +191,14 @@ function Report({entries,reload}:{entries:Entry[];reload:()=>void}){
         return <div key={key} className="py-3 flex justify-between gap-3">
           <div><strong>{tab==="runs"?first.exam+" · "+labels[first.mode]+" · "+(done?"Завершено":"Не завершено"):key+" · "+first.topic}</strong>
             <p className="text-graphite">{date(first.happened)} · Ошибок {count("wrong")} · Пропусков {count("skip")} · На проверке {count("pending")}</p>
-            {tab==="runs"&&<p>Задания · {[...new Set(list.filter(x=>["view","answer"].includes(x.kind)).map(x=>x.num))].sort((a,b)=>a-b).join(", ")} · Баллы {list.reduce((v,x)=>v+x.points,0)}</p>}
+            {tab==="runs"&&<p>Задания · {[...new Set(list.filter(x=>x.kind==="view"||(x.kind==="answer"&&x.verdict!=="skip")).map(x=>x.num))].sort((a,b)=>a-b).join(", ")} · Баллы {list.reduce((v,x)=>v+x.points,0)}</p>}
           </div>
           <div className="text-right shrink-0"><strong>{percent(n,total)}</strong><p>{n} из {total}</p></div>
         </div>
       })}
     </div>
-    {!(tab==="log"?rows:lines).length&&<p>Пока нет данных.</p>}
-    {(tab==="log"?rows:lines).length>limit&&<Button onClick={()=>more(limit+50)}>Показать ещё</Button>}
+    {!(tab==="log"?log:lines).length&&<p>Пока нет данных.</p>}
+    {(tab==="log"?log:lines).length>limit&&<Button onClick={()=>more(limit+50)}>Показать ещё</Button>}
     <p className="mt-4 text-xs text-graphite">Точность учитывает только проверенные ответы. Даты показаны по вашему местному времени. Обновление каждые 30 секунд.</p>
   </Card>
 }

@@ -86,7 +86,7 @@ begin
  if active then
   update public.trainer_access set seen=now(),current_task=left(focus_task,100) where sid=student and account=auth.uid();
  end if;
- if jsonb_array_length(batch)>100 then raise exception 'Слишком большой пакет'; end if;
+ if octet_length(batch::text)>8388608 or jsonb_array_length(batch)>100 then raise exception 'Слишком большой пакет'; end if;
  if jsonb_array_length(batch)>0 then
   select catalog into catalog_data from public.trainer_bank where owner_id=teacher;
  end if;

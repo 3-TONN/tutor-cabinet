@@ -51,8 +51,16 @@ export function Attachments({ value, onChange, readOnly, accept, bare }: { value
       const href = await backend!.fileUrl(a);
       if (href.startsWith("data:")) {
         const w = window.open();
-        if (w) w.document.write(`<iframe src="${href}" style="border:0;width:100%;height:100%"></iframe>`);
-      } else window.open(href, "_blank", "noopener");
+        if (w) {
+          w.opener=null;
+          const frame=w.document.createElement("iframe");
+          frame.setAttribute("sandbox","");
+          frame.src=href;
+          frame.style.cssText="border:0;width:100%;height:100%";
+          w.document.body.append(frame);
+        }
+      } else if (/^https?:\/\//i.test(href)) window.open(href, "_blank", "noopener,noreferrer");
+      else throw Error("Недопустимая ссылка");
     } catch (e) {
       toast(`Не удалось открыть «${a.name}»: ${(e as Error).message}`, "error");
     }
@@ -127,6 +135,7 @@ export function StudentModal({ open, onClose, student, onSaved }: { open: boolea
   const set = <K extends keyof Student>(k: K, v: Student[K]) => setS((x) => ({ ...x, [k]: v }));
   const save = async () => {
     const row = { ...s, full_name: s.full_name.trim(), portal_emails: emails.split(/[,;\s]+/).map((e) => e.trim().toLowerCase()).filter(Boolean) };
+    row.billing_emails = (s.billing_emails ?? []).filter(e => row.portal_emails.includes(e));
     if (student) await update("students", s.id, row);
     else {
       await insert("students", row);
@@ -172,9 +181,16 @@ export function StudentModal({ open, onClose, student, onSaved }: { open: boolea
             </Select>
           </Field>
         )}
-        <Field label="E-mail для личного кабинета" className="sm:col-span-2" hint="Ученик и/или родитель смогут войти с этими адресами и видеть расписание, прогресс, ДЗ и баланс. Несколько — через запятую.">
+        <Field label="E-mail для личного кабинета" className="sm:col-span-2" hint="Ученик и/или родитель смогут войти с этими адресами и видеть расписание, прогресс и ДЗ. Несколько — через запятую.">
           <Input value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="student@mail.ru, parent@mail.ru" />
         </Field>
+        <fieldset className="sm:col-span-2 text-sm space-y-2">
+          <legend className="font-medium">Кому показывать цены, баланс и платежи</legend>
+          <p className="text-xs text-graphite">Без отметки доступно только обучение.</p>
+          {Array.from(new Set(emails.toLowerCase().split(/[,;\s]+/).filter(Boolean))).map(address=>
+            <label key={address} className="block break-all"><input type="checkbox" checked={s.billing_emails?.includes(address) ?? false}
+              onChange={e=>set("billing_emails",e.target.checked?[...(s.billing_emails??[]),address]:(s.billing_emails??[]).filter(x=>x!==address))}/> {address}</label>)}
+        </fieldset>
         <Field label="Заметки" className="sm:col-span-2"><Textarea value={s.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
       </div>
     </Modal>

@@ -19,7 +19,7 @@ import { CourseChart } from "./CourseChart";
 
 // ---------------------------------------------------------------- Занятия
 
-export function LessonsTab({ studentId, readOnly }: { studentId: string; readOnly?: boolean }) {
+export function LessonsTab({ studentId, readOnly, showPrice=true }: { studentId: string; readOnly?: boolean; showPrice?: boolean }) {
   const { db, settings } = useStore();
   const [mode, setMode] = useState<"future" | "past">("future");
   const [modal, setModal] = useState<{ lesson?: Lesson; report?: boolean } | null>(null);
@@ -45,7 +45,7 @@ export function LessonsTab({ studentId, readOnly }: { studentId: string; readOnl
       {list.length ? (
         <div className="divide-y divide-line border-y border-ink bg-paper">
           {list.slice(0, 60).map((l) => {
-            const charge = lg.charges.get(l.id);
+            const charge = showPrice && lg.charges.get(l.id);
             const files = l.attachments ?? [];
             return (
               <article key={l.id}>

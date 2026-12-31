@@ -29,6 +29,7 @@ export interface Student {
   start_date: string; // YYYY-MM-DD
   status: StudentStatus;
   notes: string;
+  billing_emails?: string[];
   portal_emails: string[]; // e-mail ученика/родителя для личного кабинета
   color: string;
   created_at?: string;

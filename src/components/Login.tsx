@@ -8,6 +8,7 @@ import { Icon } from "./Icon";
 type Mode = "signin" | "signup" | "magic";
 
 export function Login({infocode=false}:{infocode?:boolean}) {
+  const shared=typeof window!=="undefined" && !!sessionStorage.getItem("cabinet.shared");
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,7 +31,7 @@ export function Login({infocode=false}:{infocode?:boolean}) {
         if (error) throw error;
         if (!data.session) setMsg({ text: "Мы отправили письмо для подтверждения адреса. Перейдите по ссылке из письма." });
       } else {
-        const { error } = await sb.signInWithOtp({ email, options: { emailRedirectTo: redirect, shouldCreateUser: true } });
+        const { error } = await sb.signInWithOtp({ email, options: { emailRedirectTo: redirect, shouldCreateUser: false } });
         if (error) throw error;
         setMsg({ text: "Ссылка для входа отправлена на почту." });
       }
@@ -52,13 +53,18 @@ export function Login({infocode=false}:{infocode?:boolean}) {
             <p className="text-xs text-graphite">{infocode ? "Используйте аккаунт Tutor Cabinet" : "Для репетитора, учеников и родителей"}</p>
           </div>
         </div>
-        {!infocode && <Segmented<Mode> value={mode} onChange={(m) => { setMode(m); setMsg(null); }}
+        {!infocode && !shared && <Segmented<Mode> value={mode} onChange={(m) => { setMode(m); setMsg(null); }}
           options={[{ id: "signin", label: "Вход" }, { id: "signup", label: "Регистрация" }, { id: "magic", label: "По ссылке" }]} />}
+        <button type="button" className="mt-3 text-sm text-accent underline" disabled={busy} onClick={()=>{
+          if(shared)sessionStorage.removeItem("cabinet.shared");else sessionStorage.setItem("cabinet.shared","1");
+          location.reload();
+        }}>{shared?"Вернуться к обычному входу":"Войти на общем компьютере"}</button>
+        {shared && <p className="mt-2 text-sm">Сеанс только в этой вкладке. После работы нажмите «Выйти» и закройте вкладку.</p>}
         <div className="mt-4 space-y-3">
           <Field label="E-mail"><Input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
           {mode !== "magic" && (
-            <Field label="Пароль" hint={mode === "signup" ? "Не менее 6 символов" : undefined}>
-              <Input type="password" required minLength={6} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Field label="Пароль" hint={mode === "signup" ? "Не менее 12 символов" : undefined}>
+              <Input type="password" required minLength={mode==="signup"?12:6} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
           )}
         </div>

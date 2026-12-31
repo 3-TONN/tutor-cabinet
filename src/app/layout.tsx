@@ -7,6 +7,7 @@ const mono = JetBrains_Mono({ subsets: ["latin", "cyrillic"], variable: "--font-
 import { Providers } from "@/components/Providers";
 
 export const metadata: Metadata = {
+  referrer: "no-referrer",
   title: "Кабинет репетитора",
   description: "Ученики, расписание, темы, оплаты и отчёты для частного преподавателя",
 };
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ru" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
       <head>
+        <meta httpEquiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' blob: data: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'"/>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>

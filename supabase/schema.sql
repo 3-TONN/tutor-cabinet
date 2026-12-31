@@ -198,7 +198,7 @@ create index if not exists student_topics_student_idx on public.student_topics (
 create index if not exists topics_course_idx on public.topics (course_id, position);
 
 -- репетиторы: доступ к кабинету репетитора есть только у явно назначенных аккаунтов.
--- Первый пользователь в пустой системе становится репетитором автоматически (см. my_role).
+-- Первый аккаунт также назначается вручную.
 -- Добавить ещё одного репетитора:
 --   insert into public.tutors (user_id) select id from auth.users where email = 'tutor2@example.com';
 create table if not exists public.tutors (
@@ -208,53 +208,70 @@ create table if not exists public.tutors (
 
 -- ---------------------------------------------------------------- функции доступа
 
--- id учеников, к которым у текущего пользователя есть доступ как у ученика/родителя
+-- Доступ к оплате назначается отдельно для каждого адреса.
+alter table public.students add column if not exists billing_emails text[] not null default '{}';
+
 create or replace function public.my_student_ids() returns setof uuid
-language sql stable security definer set search_path = public as $$
-  select s.id from public.students s
-  where coalesce(auth.jwt() ->> 'email', '') <> ''
-    and lower(auth.jwt() ->> 'email') = any (s.portal_emails)
+language sql stable security definer set search_path = '' as $$
+ select s.id from public.students s join auth.users u on u.id=auth.uid()
+ where s.status='active' and u.email_confirmed_at is not null and u.deleted_at is null
+ and (u.banned_until is null or u.banned_until<=now())
+ and lower(u.email)=any(s.portal_emails) and u.email<>''
 $$;
 
--- репетиторы этих учеников
+create or replace function public.billing_ids() returns setof uuid
+language sql stable security definer set search_path = '' as $$
+ select s.id from public.students s join auth.users u on u.id=auth.uid()
+ where s.id in (select public.my_student_ids()) and lower(u.email)=any(s.billing_emails)
+$$;
+
 create or replace function public.my_tutor_ids() returns setof uuid
-language sql stable security definer set search_path = public as $$
-  select distinct s.tutor_id from public.students s where s.id in (select public.my_student_ids())
+language sql stable security definer set search_path = '' as $$
+ select distinct tutor_id from public.students where id in (select public.my_student_ids())
 $$;
 
--- текущий пользователь — репетитор?
+-- После регистрации второго фактора обычного пароля недостаточно для доступа к данным.
 create or replace function public.is_tutor() returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.tutors where user_id = auth.uid())
+language sql stable security definer set search_path = '' as $$
+ select exists(select from public.tutors where user_id=auth.uid())
+ and (coalesce(auth.jwt()->>'aal','')='aal2' or not exists(
+   select from auth.mfa_factors where user_id=auth.uid() and status='verified'))
 $$;
 
--- роль: tutor — назначенный репетитор; student — e-mail указан в карточке ученика; none — доступа нет
--- (например, ученика удалили из базы, а его аккаунт и сессия остались).
 create or replace function public.my_role() returns text
-language plpgsql volatile security definer set search_path = public as $$
-begin
-  if auth.uid() is null then return 'none'; end if;
-  if exists (select 1 from public.tutors where user_id = auth.uid()) then return 'tutor'; end if;
-  if exists (select 1 from public.my_student_ids()) then return 'student'; end if;
-  -- самый первый пользователь в пустой системе — владелец кабинета
-  perform pg_advisory_xact_lock(hashtext('tutor-cabinet:first-tutor'));
-  if not exists (select 1 from public.tutors) then
-    insert into public.tutors (user_id) values (auth.uid());
-    return 'tutor';
-  end if;
-  return 'none';
-end
+language sql stable security definer set search_path = '' as $$
+ select case when public.is_tutor() then 'tutor'
+ when exists(select from public.my_student_ids()) then 'student' else 'none' end
 $$;
 
--- карточки учеников для личного кабинета — без личных заметок репетитора
 create or replace function public.portal_students() returns setof public.students
-language sql stable security definer set search_path = public as $$
-  select (jsonb_populate_record(null::public.students, to_jsonb(s) || '{"notes": ""}'::jsonb)).*
-  from public.students s where s.id in (select public.my_student_ids())
+language sql stable security definer set search_path = '' as $$
+ select (jsonb_populate_record(null::public.students,jsonb_build_object(
+ 'id',s.id,'tutor_id',s.tutor_id,'full_name',s.full_name,'grade',s.grade,
+ 'goal',s.goal,'status',s.status,'color',s.color,'notes','','portal_emails',array[]::text[],
+ 'billing_emails',case when s.id in (select public.billing_ids())
+ then array[lower(u.email)] else array[]::text[] end))).*
+ from public.students s join auth.users u on u.id=auth.uid()
+ where s.id in (select public.my_student_ids()) order by s.id
 $$;
 
-revoke execute on function public.my_role() from public, anon;
-grant execute on function public.my_student_ids(), public.my_tutor_ids(), public.my_role(), public.portal_students(), public.is_tutor() to authenticated;
+create or replace function public.portal_lessons() returns setof public.lessons
+language sql stable security definer set search_path = '' as $$
+ select l.id,l.tutor_id,l.student_id,l.series_id,l.starts_at,l.duration,l.status,
+ case when l.student_id in (select public.billing_ids()) then l.price else null end,
+ l.late_cancel,l.topic_ids,l.report_covered,l.report_homework,l.comment,l.grade,l.attachments
+ from public.lessons l where l.student_id in (select public.my_student_ids()) order by l.id
+$$;
+
+create or replace function public.portal_settings() returns setof public.settings
+language sql stable security definer set search_path = '' as $$
+ select id,jsonb_strip_nulls(jsonb_build_object('tutor_name',data->'tutor_name',
+ 'weak_threshold',data->'weak_threshold','exam_scales',data->'exam_scales',
+ 'charge_no_show',data->'charge_no_show','cancel_hours',data->'cancel_hours')) from public.settings where id in(select public.my_tutor_ids())
+$$;
+
+revoke execute on function public.my_student_ids(), public.billing_ids(), public.my_tutor_ids(), public.is_tutor(), public.my_role(), public.portal_students(), public.portal_lessons(), public.portal_settings() from public, anon;
+grant execute on function public.my_student_ids(), public.billing_ids(), public.my_tutor_ids(), public.is_tutor(), public.my_role(), public.portal_students(), public.portal_lessons(), public.portal_settings() to authenticated;
 
 -- ---------------------------------------------------------------- RLS
 
@@ -270,7 +287,7 @@ begin
   end loop;
 
   -- ученик/родитель: только чтение своих данных (заметки, тесты и материалы репетитора скрыты)
-  foreach t in array array['student_courses','student_topics','lesson_series','lessons','subscriptions','payments','assessments','homework'] loop
+  foreach t in array array['student_courses','student_topics','lesson_series','assessments','homework'] loop
     execute format('drop policy if exists student_read on public.%I', t);
     execute format('create policy student_read on public.%I for select to authenticated using (student_id in (select public.my_student_ids()))', t);
   end loop;
@@ -289,7 +306,11 @@ alter table public.settings enable row level security;
 drop policy if exists tutor_all on public.settings;
 create policy tutor_all on public.settings for all to authenticated using (id = auth.uid() and public.is_tutor()) with check (id = auth.uid() and public.is_tutor());
 drop policy if exists student_read on public.settings;
-create policy student_read on public.settings for select to authenticated using (id in (select public.my_tutor_ids()));
+drop policy if exists student_read on public.lessons;
+drop policy if exists student_read on public.payments;
+create policy student_read on public.payments for select to authenticated using (student_id in (select public.billing_ids()));
+drop policy if exists student_read on public.subscriptions;
+create policy student_read on public.subscriptions for select to authenticated using (student_id in (select public.billing_ids()));
 
 -- ---------------------------------------------------------------- хранилище файлов
 
@@ -302,4 +323,19 @@ create policy "files tutor all" on storage.objects for all to authenticated
 
 drop policy if exists "files student read" on storage.objects;
 create policy "files student read" on storage.objects for select to authenticated
-  using (bucket_id = 'files' and (storage.foldername(name))[1] in (select t::text from public.my_tutor_ids() t));
+using (
+  bucket_id = 'files' and (
+    exists (
+      select 1 from public.portal_lessons() l
+      where l.student_id in (select public.my_student_ids())
+        and l.tutor_id::text = split_part(storage.objects.name, '/', 1)
+        and l.attachments @> jsonb_build_array(jsonb_build_object('path', storage.objects.name))
+    )
+    or exists (
+      select 1 from public.homework h
+      where h.student_id in (select public.my_student_ids())
+        and h.tutor_id::text = split_part(storage.objects.name, '/', 1)
+        and h.attachments @> jsonb_build_array(jsonb_build_object('path', storage.objects.name))
+    )
+  )
+);

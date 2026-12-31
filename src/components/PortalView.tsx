@@ -55,6 +55,8 @@ export function PortalView({ studentIds, demo, onExit, exitLabel }: { studentIds
 
   const account = !demo && supabaseEnabled ? session?.user.id : undefined;
   const linked = useTrainerVisit(account, sid);
+  const billing = demo || !!s?.billing_emails?.length;
+  useEffect(()=>{ if (!billing && tab==="payments") setTab("home"); },[billing,tab]);
   if (!s || !lg)
     return (
       <div className="mx-auto max-w-md p-6 pt-20">
@@ -97,7 +99,7 @@ export function PortalView({ studentIds, demo, onExit, exitLabel }: { studentIds
 
         <Tabs<Tab> value={tab} onChange={setTab} tabs={[
           { id: "home", label: "Главное" }, ...(account && (linked || tab==="trainer") ? [{id:"trainer" as const,label:"ИнфоКод"}] : []), { id: "materials", label: "Материалы" }, { id: "lessons", label: "Расписание" }, { id: "topics", label: "Прогресс" },
-          { id: "grades", label: "Оценки" }, { id: "homework", label: "Домашние задания" }, { id: "payments", label: "Оплата" },
+          { id: "grades", label: "Оценки" }, { id: "homework", label: "Домашние задания" }, ...(billing ? [{ id: "payments" as const, label: "Оплата" }] : []),
         ]} />
         <div className="mt-4">
           {tab === "trainer" && account && <Card boxed title="ИнфоКод">
@@ -120,11 +122,11 @@ export function PortalView({ studentIds, demo, onExit, exitLabel }: { studentIds
                   </ul>
                 ) : <p className="text-sm text-graphite">Занятий пока не запланировано</p>}
               </Card>
-              <Card title="Баланс">
+              {billing && <Card title="Баланс">
                 <div className={`text-2xl font-semibold ${lg.balance < 0 ? "text-signal" : ""}`}>{lg.balance < 0 ? `К оплате ${rub(-lg.balance)}` : rub(lg.balance)}</div>
                 <p className="text-sm text-graphite">{lg.balance < 0 ? "Задолженность за проведённые занятия" : lg.balance > 0 ? "Предоплата" : "Расчёт закрыт"}</p>
                 {lg.activeSub && <p className="mt-2 text-sm">Абонемент: осталось <b>{lg.activeSub.left}</b> из {lg.activeSub.sub.lessons_total} занятий (до {fmtDate(lg.activeSub.sub.expires_at)})</p>}
-              </Card>
+              </Card>}
               <Card title="Прогресс по программе">
                 {pr.total ? (
                   <>
@@ -163,11 +165,11 @@ export function PortalView({ studentIds, demo, onExit, exitLabel }: { studentIds
               )}
             </div>
           )}
-          {tab === "lessons" && <LessonsTab studentId={s.id} readOnly />}
+          {tab === "lessons" && <LessonsTab studentId={s.id} showPrice={billing} readOnly />}
           {tab === "topics" && <TopicsTab studentId={s.id} readOnly />}
           {tab === "grades" && <GradesTab studentId={s.id} readOnly />}
           {tab === "homework" && <HomeworkTab studentId={s.id} readOnly />}
-          {tab === "payments" && <PaymentsTab studentId={s.id} readOnly />}
+          {billing && tab === "payments" && <PaymentsTab studentId={s.id} readOnly />}
           {tab === "materials" && <MaterialsTab studentId={s.id} />}
         </div>
       </div>

@@ -1,0 +1,66 @@
+// Тесты изоляции кабинета. Выполняются только в локальной БД.
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {randomUUID} from "node:crypto";
+const {PGlite}=await import(process.env.PGLITE_PATH||"@electric-sql/pglite");
+const db=new PGlite();
+const [t,u,p,s,b]=Array.from({length:5},()=>randomUUID());
+const run=q=>db.exec(q);
+const val=async q=>Object.values((await db.query(q)).rows[0])[0];
+try {
+await run(`
+create role authenticated;create role anon;
+create schema auth;create schema storage;
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,deleted_at timestamptz,banned_until timestamptz);
+create table auth.sessions(id uuid,user_id uuid);
+create table auth.mfa_factors(user_id uuid,status text);
+create function auth.uid() returns uuid language sql as $$select current_setting('app.uid')::uuid$$;
+create function auth.jwt() returns jsonb language sql as $$select jsonb_build_object('aal',current_setting('app.aal'),'session_id',current_setting('app.uid'))$$;
+create table storage.buckets(id text primary key,name text,public boolean);
+create table storage.objects(bucket_id text,name text);
+alter table storage.objects enable row level security;
+create function storage.foldername(text) returns text[] language sql as $$select string_to_array($1,'/')$$;
+set app.uid='${t}'; set app.aal='aal1';
+insert into auth.users select id::uuid,email,now(),null,null from (values('${t}','t'),('${u}','u'),('${p}','p')) a(id,email);
+`);
+const schema=readFileSync('supabase/schema.sql','utf8');
+await run(schema);
+await run(schema);
+await run(readFileSync("supabase/confirmation.sql","utf8").split("alter policy trainer_download")[0]);
+await run(`insert into auth.sessions values('${u}','${u}')`);
+assert.equal(await val("select my_role()"),"none");
+await run(`
+insert into tutors values('${t}');
+insert into students(id,full_name,portal_emails,billing_emails,parent_phone) values('${s}','A','{u,p}','{p}','test'),('${b}','B','{}','{}','');
+insert into lessons(student_id,starts_at,price,attachments) values ('${s}',now(),500,'[{"path":"${t}/A"}]'),('${b}',now(),100,'[{"path":"${t}/B"}]');
+insert into storage.objects values('files','${t}/A'),('files','${t}/B'),('files','${t}/C');
+insert into settings(data) values('{"tutor_name":"demo","default_price":555}');
+grant usage on schema auth,storage to authenticated;
+grant select on all tables in schema public,storage to authenticated;
+set role authenticated;set app.uid='${u}';
+`);
+assert.equal(await val("select my_role()"),"student");
+const ticket=await val('select trainer_confirm()');
+assert.equal(await val("select trainer_confirmed()"),false);
+assert.equal(await val(`select trainer_enter('${ticket}')`),true);
+assert.equal(await val(`select trainer_enter('${ticket}')`),false);
+assert.equal(await val("select trainer_confirmed()"),true);
+assert.equal(await val("select count(*) from lessons"),0);
+assert.equal(await val("select count(*) from portal_lessons()"),1);
+assert.equal(await val("select price from portal_lessons()"),null);
+assert.equal(await val("select parent_phone from portal_students()"),null);
+assert.equal(await val("select data from portal_settings()").then(d=>Object.keys(d).join()),"tutor_name");
+assert.equal(await val("select string_agg(name,',') from storage.objects"),t+'/A');
+assert.equal(await val("select has_function_privilege('anon','public.portal_students()','execute')"),false);
+await run(`set app.uid='${p}'`);
+assert.equal(await val("select price from portal_lessons()"),"500");
+await run(`reset role; update students set status='paused';set role authenticated`);
+assert.equal(await val("select my_role()"),"none");
+await run(`set app.uid='${t}'`);
+assert.equal(await val("select count(*) from lessons"),2);
+await run(`reset role;insert into auth.mfa_factors values('${t}','verified');set role authenticated`);
+assert.equal(await val("select count(*) from lessons"),0);
+await run("set app.aal='aal2'");
+assert.equal(await val("select count(*) from lessons"),2);
+console.log("OK · роли, контакты, оплата, файлы, приостановка и второй фактор");
+} catch(e){console.error(e.message,e.position);process.exitCode=1}finally{await db.close()}

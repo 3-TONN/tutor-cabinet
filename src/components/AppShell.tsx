@@ -9,6 +9,7 @@ import { cls } from "@/lib/utils";
 import { Icon, type IconName } from "./Icon";
 import { Button } from "./ui";
 import { useTheme } from "./Providers";
+import { SecondFactor } from "./SecondFactor";
 import { Login } from "./Login";
 import { PortalView } from "./PortalView";
 
@@ -56,6 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [more, setMore] = useState(false);
 
+  if (status === "mfa") return <main className="max-w-md mx-auto p-6 pt-20"><SecondFactor challenge/><Button variant="secondary" onClick={signOut}>Выйти</Button></main>;
   if (status === "loading") return <Spinner />;
   const infoLogin = path.replace(/\/$/, "") === "/infocode-login";
   if (status === "signed_out") return <Login infocode={infoLogin} />;

@@ -28,7 +28,8 @@ export const supabaseEnabled = Boolean(URL_ && KEY);
 
 let client: SupabaseClient | null = null;
 export function supabase(): SupabaseClient {
-  if (!client) client = createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  if (!client) client = createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true,
+    ...(typeof window!=="undefined" && sessionStorage.getItem("cabinet.shared") ? {storage:sessionStorage,storageKey:"tutor-tab-session"} : {}) } });
   return client;
 }
 
@@ -58,7 +59,10 @@ export class SupabaseBackend implements Backend {
           return;
         }
         for (let from = 0; ; from += PAGE) {
-          const { data, error } = await supabase().from(t).select("*").range(from, from + PAGE - 1);
+          const query = this.currentRole === "student" && (t === "lessons" || t === "settings")
+            ? supabase().rpc("portal_" + t)
+            : supabase().from(t).select("*");
+          const { data, error } = await query.range(from, from + PAGE - 1);
           if (error) throw new Error(`${t}: ${error.message}`);
           rows.push(...(data ?? []));
           if (!data || data.length < PAGE) break;
@@ -127,9 +131,12 @@ export class SupabaseBackend implements Backend {
   }
 
   async fileUrl(a: Attachment, download = false) {
-    if (a.url) return a.url;
+    if (a.url) {
+      if (!/^https?:\/\//i.test(a.url)) throw Error("Недопустимая ссылка");
+      return a.url;
+    }
     // download — ссылка «скачать» с исходным (в том числе русским) именем файла
-    const { data, error } = await supabase().storage.from("files").createSignedUrl(a.path!, 3600, download ? { download: a.name } : undefined);
+    const { data, error } = await supabase().storage.from("files").createSignedUrl(a.path!, 600, download ? { download: a.name } : undefined);
     if (error) throw new Error(error.message);
     return data.signedUrl;
   }

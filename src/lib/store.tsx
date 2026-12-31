@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, settingsOf } from "./logic";
 import { EGE_INF_SCALE_KEY, buildDemoData } from "./demo";
 import { uid } from "./utils";
 
-type Status = "loading" | "signed_out" | "ready" | "error";
+type Status = "mfa" | "loading" | "signed_out" | "ready" | "error";
 
 interface Store {
   status: Status;
@@ -142,11 +142,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // Supabase повторно сообщает о входе при загрузке страницы и при возврате на вкладку.
       // Если кабинет этого пользователя уже открыт или открывается — ничего не перезагружаем.
       if (s.user.id === loadedUser) return;
+      setStatus("loading");
+      setDb(emptyDB());
       loadedUser = s.user.id;
       const my = ++generation;
       const alive = () => !disposed && my === generation;
       const b = new SupabaseBackend(s.user);
       try {
+        const level=await sb.auth.mfa.getAuthenticatorAssuranceLevel(s.access_token);
+        if(!alive())return;
+        if(level.error)throw level.error;
+        if(level.data.nextLevel==="aal2" && level.data.currentLevel!=="aal2"){
+          setStatus("mfa");
+          return;
+        }
         const r = await withRetry(() => b.role());
         if (!alive()) return;
         if (r === "none") {
@@ -292,7 +301,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [replaceAll]);
 
   const signOut = useCallback(async () => {
-    if (supabaseEnabled) await supabase().auth.signOut();
+    if (!supabaseEnabled) return;
+    try {
+      const {error}=await supabase().auth.signOut({scope:"local"});
+      if(error) throw error;
+      for(const key of ["portal-view-tab","portal-view-student","portal-student","infocode.confirm"]) sessionStorage.removeItem(key);
+    } catch { window.alert("Выход не подтверждён. Проверьте соединение и повторите выход."); }
   }, []);
 
   const setPortalStudentId = useCallback((id: string | null) => {

@@ -67,6 +67,11 @@ const positions=exam=>Array.from({length:config[exam].count},(_,i)=>i+1);
 const base=typeof tasks!=="undefined"&&Array.isArray(tasks)?tasks:null;
 if(!base)warn("Ошибка в tasks.js. Проверьте массив tasks, кавычки и запятые.");
 let exam="ОГЭ", mode="full", number=1, session=read("session"), timer;
+// Ограничение времени относится к запущенному пробнику, даже если на главной выбран другой режим.
+const timed = attempt => attempt?.mode==="full";
+const expired = () => timed(session) && Date.now()>=session.deadline;
+// В старых сохранениях срок был и у тренировки. Ответы и позицию сохраняем.
+if(session&&!session.end&&!timed(session))delete session.deadline;
 let bank=[];
 // Проверка структуры и адреса источника. Содержание сверяет составитель базы.
 function loadBank(){
@@ -245,7 +250,7 @@ function feedback(i){
 }
 function sendAnswer(i){
  if(!session||session.end||session.mode==="full"||session.checked?.[i])return;
- if(Date.now()>=session.deadline)return finish();
+ if(expired())return finish();
  if(!session.answers[i]?.trim())return;
  session.checked??={};
  session.checked[i]=true;
@@ -284,9 +289,9 @@ function showHome(){
  viewed=null;
  clearInterval(timer);
  modal.close();
- if(session&&!session.end){
-  if(Date.now()>=session.deadline)return finish();
-  timer=setInterval(()=>{if(Date.now()>=session.deadline)finish()},500);
+ if(timed(session)&&!session.end){
+  if(expired())return finish();
+  timer=setInterval(()=>{if(expired())finish()},500);
  }
  const cfg=config[exam], pool=poolForExam();
  const nums=positions(exam).filter(n=>pool.some(t=>t.taskNumber===n));
@@ -306,14 +311,14 @@ function showHome(){
  ${pick("exam","ОГЭ","ОГЭ","9 класс","books")}${pick("exam","ЕГЭ","ЕГЭ","11 класс","laptop")}</div></fieldset>
  <fieldset><legend>Режим подготовки</legend><div class="grid modes">
  ${pick("mode","full","Полный пробник","Все задания с таймером","list")}
- ${pick("mode","one","По номеру","Задания одного типа","target")}
+ ${pick("mode","one","По номеру","Тренировка без таймера","target")}
  ${pick("mode","errors","Работа над ошибками","К повторению · "+errors.length,"book")}</div></fieldset>
  ${mode!=="one"?"":`<select aria-label="Номер задания" id="number">${(nums.length?nums:positions(exam)).filter(n=>exam!=="ЕГЭ"||![20,21].includes(n)).map(n=>`<option value="${n}" ${number===n?"selected":""}>№ ${exam==="ЕГЭ"&&n===19?"19–21":n} · ${esc(pool.find(t=>t.taskNumber===n)?.topic||"Нет заданий")}</option>`).join("")}</select>`}
  ${mode==="errors"?"<p>Здесь собраны неверные и частично верные ответы. Получите полный балл за задание, чтобы убрать его из списка. Пропуски и работы без оценки не добавляются.</p>":""}
- ${full?"":"<p>После отправки вы увидите результат. Проверенный ответ в этой попытке изменить нельзя.</p>"}
+ ${full?"":"<p>Решайте в своём темпе. После проверки ответ изменить нельзя. Завершите тренировку, когда будете готовы.</p>"}
  <section class="summary panel"><div class="stats">
  ${stat("file",full?cfg.count:selected.length,"Заданий")}
- ${stat("clock",cfg.time+" мин","Время")}
+ ${full?stat("clock",cfg.time+" мин","Время"):stat("clock","Без лимита","Время")}
  ${stat("award",full?cfg.max:selected.reduce((sum,t)=>sum+t.primaryScore,0),"Макс. балл")}</div>
  ${mode==="errors"&&!errors.length?"<p>Пока нет ошибок для повтора.</p>":button("start","Начать "+icon("arrow"),"primary")}</section>
  <div class="notice">${icon("db")}${bank.length?`Доступно для ${exam} — ${pool.length} из ${bank.filter(t=>t.exam===exam).length} · Номеров ${nums.length} из ${cfg.count}`:"База заданий пуста"}
@@ -358,7 +363,8 @@ function start(replace=false){
 function begin(items){
  viewed=null;
  const now=Date.now();
- session={run:crypto.randomUUID(),revision:"fipi",exam,mode,items,index:0,answers:items.map(()=>""),start:now,deadline:now+config[exam].time*60000};
+ session={run:crypto.randomUUID(),revision:"fipi",exam,mode,items,index:0,answers:items.map(()=>""),start:now};
+ if(timed(session))session.deadline=now+config[exam].time*60000;
  log("start",0);
  solve();
 }
@@ -386,7 +392,7 @@ function solve(){
  const multiline=session.exam==="ЕГЭ"&&[25,27].includes(t.taskNumber);
  const links=(t.attachments||[]).map(([file,label])=>`<a class="secondary" download="${esc(label)}" href="assets/${encodeURIComponent(file)}">${icon("file")} Скачать ${esc(label)}</a>`).join(" ");
  const files=(t.files||[]).filter(f=>/^[^\\/:]+$/.test(f)).map(f=>`<a download href="./${encodeURIComponent(f)}">${esc(f)}</a>`).join(" · ");
- app.innerHTML=`<div class="row"><h2>${session.exam} · ${first===end?"Задание "+(i+1):"Задания "+(first+1)+"–"+(end+1)} из ${items.length}</h2><span id="timer" role="timer"></span></div>
+ app.innerHTML=`<div class="row"><h2>${session.exam} · ${first===end?"Задание "+(i+1):"Задания "+(first+1)+"–"+(end+1)} из ${items.length}</h2>${timed(session)?'<span id="timer" role="timer"></span>':""}</div>
  <progress aria-label="Прогресс" max="${items.length}" value="${end+1}"></progress>
  <div class="jump">${items.map((q,j)=>`<button data-index="${j}" class="${session.checked?.[j]?check(session,q,j).status:""} ${answers[j].trim()?"filled":""} ${t.game&&indices.includes(j)?"linked":""}" ${i===j?'aria-current="step"':""}>${j+1}</button>`).join("")}</div>
  <section class="panel">${t.game?gameBlock(t,indices):`<div class="row"><h2>№ ${t.taskNumber} · ${esc(t.topic)}</h2><a href="${esc(t.sourceUrl)}" target="_blank" rel="noopener">ФИПИ · ${esc(t.code)} ↗</a></div>
@@ -398,16 +404,16 @@ function solve(){
  ${extended||multiline?`<textarea id="answer" name="answer" ${session.checked?.[i]?"readonly":""}>${esc(answer)}</textarea>`:`<input type="text" autocomplete="off" id="answer" name="answer" ${session.checked?.[i]?"readonly":""} value="${esc(answer)}">`}</div>${feedback(i)}`}`}
  <div class="actions"><button class="secondary" data-index="${first-1}" ${first?"":"disabled"}>Назад</button>
  ${last?"":button("skip","Пропустить","muted")+`<button class="primary" data-index="${end+1}">Вперёд →</button>`}</div></section>
- <div class="actions row">${button("home","На главную","muted")}${button("confirm","Завершить вариант",last?"primary":"secondary")}</div>`;
+ <div class="actions row">${button("home","На главную","muted")}${button("confirm",timed(session)?"Завершить вариант":"Завершить тренировку",last?"primary":"secondary")}</div>`;
  app.focus();window.scrollTo(0,0);
  const jump=$(".jump"),active=$("[aria-current]");
  if(active.offsetTop-jump.offsetTop+active.offsetHeight>jump.clientHeight)
   jump.scrollTop=active.offsetTop-jump.offsetTop-48;
- timer=setInterval(tick,500);tick();
+ if(timed(session)){timer=setInterval(tick,500);tick()}
 }
 app.oninput=e=>{
  if(e.target.name!=="answer")return;
- if(Date.now()>=session.deadline)return finish();
+ if(expired())return finish();
  const idx=Number(e.target.dataset.answer??session.index);
  if(session.checked?.[idx])return;
  session.answers[idx]=e.target.value;
@@ -418,12 +424,12 @@ app.oninput=e=>{
 };
 function confirmEnd(){
  const empty=session.answers.filter(a=>!a.trim()).length;
- dialog("Завершить вариант?",`<p>${empty?"Без ответа осталось заданий: "+empty+". ":""}После завершения изменить ответы нельзя.</p><div class="actions">${button("finish","Завершить","primary")}${button("cancel","Вернуться")}</div>`);
+ dialog(timed(session)?"Завершить вариант?":"Завершить тренировку?",`<p>${empty?"Без ответа осталось заданий: "+empty+". ":""}После завершения изменить ответы нельзя.</p><div class="actions">${button("finish","Завершить","primary")}${button("cancel","Вернуться")}</div>`);
 }
 function finish(){
  viewed=null;exam=session.exam;
  clearInterval(timer);modal.close();
- session.end=Math.min(Date.now(),session.deadline);
+ session.end=timed(session)?Math.min(Date.now(),session.deadline):Date.now();
  session.items.forEach((_,j)=>{if(!session.checked?.[j])log("answer",j)});
  log("finish",0);
  persist();archive(session);results();
@@ -452,7 +458,7 @@ function report(s=viewed||session){
  const mark=!full?"—":oge?grade:Math.round(score*100/29);
  const label=oge?"Оценка":"Вторичные баллы";
  const time=duration(Math.floor((s.end-s.start)/1000));
- const note=[s.end===s.deadline?"Время вышло.":"",
+ const note=[full&&s.end===s.deadline?"Время вышло.":"",
  pending?"Предварительный результат. На ручной проверке: "+pending+". После синхронизации ответы доступны преподавателю.":"",
  !full?"В тренировке рассчитываются только первичные баллы.":oge?"Оценки ОГЭ: 0–4 → 2, 5–10 → 3, 11–16 → 4, 17–21 → 5.":"Демонстрационная шкала ЕГЭ: первичные баллы × 100 / 29 с округлением. Ежегодная шкала ФИПИ может отличаться."].filter(Boolean).join(" ");
  return {score,max,mark,label,time,note,rows,pending};

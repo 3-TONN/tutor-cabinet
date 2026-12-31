@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, settingsOf } from "./logic";
 import { EGE_INF_SCALE_KEY, buildDemoData } from "./demo";
 import { uid } from "./utils";
 
-type Status = "mfa" | "loading" | "signed_out" | "ready" | "error";
+type Status = "loading" | "signed_out" | "ready" | "error";
 
 interface Store {
   status: Status;
@@ -149,13 +149,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const alive = () => !disposed && my === generation;
       const b = new SupabaseBackend(s.user);
       try {
-        const level=await sb.auth.mfa.getAuthenticatorAssuranceLevel(s.access_token);
-        if(!alive())return;
-        if(level.error)throw level.error;
-        if(level.data.nextLevel==="aal2" && level.data.currentLevel!=="aal2"){
-          setStatus("mfa");
-          return;
-        }
         const r = await withRetry(() => b.role());
         if (!alive()) return;
         if (r === "none") {

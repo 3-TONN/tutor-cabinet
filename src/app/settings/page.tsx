@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { SecondFactor } from "@/components/SecondFactor";
 import { useStore } from "@/lib/store";
 import { DB, ExamScale, SettingsData, TABLES } from "@/lib/types";
 import { downloadFile, todayYmd, uid } from "@/lib/utils";
@@ -42,7 +41,6 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Настройки" actions={dirty && <Button onClick={() => saveSettings(s).then(() => toast("Настройки сохранены"))}>Сохранить изменения</Button>} />
       <div className="grid gap-5 lg:grid-cols-2">
-        {session && <Card title="Защита аккаунта"><SecondFactor/></Card>}
         <Card title="Занятия и оплата">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Ваше имя (для отчётов)" className="sm:col-span-2"><Input value={s.tutor_name} onChange={(e) => set("tutor_name", e.target.value)} placeholder="Анна Сергеевна" /></Field>

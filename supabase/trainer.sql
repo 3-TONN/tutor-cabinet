@@ -58,6 +58,14 @@ create function public.trainer_path(student uuid) returns text language sql stab
  select owner_id::text||'/'||version::text from public.trainer_bank where owner_id=public.trainer_owner(student)
 $$;
 
+-- Преподаватель может запросить только путь к своему опубликованному банку.
+create function public.trainer_tutor_path() returns text language sql stable security definer set search_path='' as $$
+ select owner_id::text||'/'||version::text from public.trainer_bank
+ where owner_id=auth.uid() and public.is_tutor()
+$$;
+revoke execute on function public.trainer_tutor_path() from public,anon;
+grant execute on function public.trainer_tutor_path() to authenticated;
+
 insert into storage.buckets(id,name,public) values('trainer-private','trainer-private',false);
 create policy trainer_upload on storage.objects for all to authenticated
  using(bucket_id='trainer-private' and split_part(name,'/',1)=auth.uid()::text and public.is_tutor())

@@ -3,7 +3,7 @@
 // Личный кабинет ученика / родителя — только просмотр.
 
 import { useEffect, useMemo, useState } from "react";
-import { Trainer, useTrainerVisit } from "./Trainer";
+import { useTrainerVisit } from "./Trainer";
 import { supabaseEnabled } from "@/lib/backend";
 import { useStore } from "@/lib/store";
 import { homeworkStats, hwEffective, ledger, progress, topicNames } from "@/lib/logic";
@@ -100,8 +100,10 @@ export function PortalView({ studentIds, demo, onExit, exitLabel }: { studentIds
           { id: "grades", label: "Оценки" }, { id: "homework", label: "Домашние задания" }, { id: "payments", label: "Оплата" },
         ]} />
         <div className="mt-4">
-          {tab === "trainer" && linked && <a className="inline-block mb-3 text-sm text-accent underline" href="/infocode/">Открыть ИнфоКод на отдельном сайте ↗</a>}
-          {tab === "trainer" && account && <Trainer key={account+sid} account={account} sid={sid} />}
+          {tab === "trainer" && account && <Card boxed title="ИнфоКод">
+            <p className="text-sm mb-4">Подтвердите свой аккаунт перед началом тренировки. Доступ к заданиям открывает преподаватель.</p>
+            <a className="inline-block text-sm text-accent underline" href="/tutor-cabinet/infocode-login/">Перейти к подтверждению ↗</a>
+          </Card>}
           {linked && tab==="home" && <p className="mb-3 text-xs text-graphite">ИнфоКод подключён. Преподаватель видит время открытия кабинета, задания и результаты тренировок.</p>}
           {tab === "home" && (
             <div className="grid gap-4 md:grid-cols-2">

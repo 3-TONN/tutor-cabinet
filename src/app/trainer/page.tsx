@@ -107,7 +107,10 @@ export default function TrainerPage(){
   return <div className="space-y-5">
     <div className="flex items-center justify-between"><h1 className="text-2xl font-semibold">ИнфоКод</h1>
       <Button variant="ghost" onClick={()=>update(n=>n+1)}>Обновить</Button></div>
-    <p className="text-sm">Ссылка для учеников · <a className="text-accent underline" href="https://3-tonn.github.io/infocode/" target="_blank" rel="noopener">3-tonn.github.io/infocode/</a></p>
+    <div className="flex items-center justify-between gap-3 flex-wrap">
+      <a className="rounded-full bg-ink text-paper py-3 px-5 font-medium text-sm" href="/tutor-cabinet/infocode-login/">Решать задания и пробники ↗</a>
+      <p className="text-sm">Ссылка для учеников · <a className="text-accent underline" href="https://3-tonn.github.io/infocode/" target="_blank" rel="noopener">3-tonn.github.io/infocode/</a></p>
+    </div>
     <ImportBank owner={owner}/>
     {error&&<p role="alert">{error}</p>}
     {!student?<p>Добавьте ученика в кабинет.</p>:<>
